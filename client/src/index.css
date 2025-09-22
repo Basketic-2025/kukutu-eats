@@ -1,0 +1,56 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  font-family: 'Inter', system-ui, sans-serif;
+  background-color: theme('colors.parchment');
+  color: theme('colors.charcoal');
+}
+
+.dark :root,
+.dark body,
+.dark #root {
+  color-scheme: dark;
+  color: theme('colors.white');
+}
+
+/* High-contrast text overrides in dark mode */
+.dark .text-charcoal { color: theme('colors.white') !important; }
+.dark .text-slate-900 { color: theme('colors.white') !important; }
+.dark .text-slate-800 { color: theme('colors.slate.100') !important; }
+.dark .text-slate-700 { color: theme('colors.slate.100') !important; }
+.dark .text-slate-600 { color: theme('colors.slate.200') !important; }
+.dark .text-slate-500 { color: theme('colors.slate.300') !important; }
+.dark .text-slate-400 { color: theme('colors.slate.300') !important; }
+
+/* Inputs & placeholders */
+.dark input,
+.dark textarea,
+.dark select { color: theme('colors.white'); }
+.dark ::placeholder { color: theme('colors.slate.400'); }
+
+/* Common background/border utilities mapped for dark mode */
+.dark .bg-white { background-color: theme('colors.slate.900') !important; }
+.dark .bg-white\/60 { background-color: rgba(15, 23, 42, 0.6) !important; }
+.dark .bg-slate-50 { background-color: theme('colors.slate.900') !important; }
+.dark .bg-slate-100 { background-color: theme('colors.slate.800') !important; }
+.dark .bg-parchment { background-color: theme('colors.slate.950') !important; }
+
+.dark .border-slate-200 { border-color: rgba(255,255,255,.15) !important; }
+.dark .ring-slate-200 { --tw-ring-color: rgba(255,255,255,.15) !important; }
+.dark .ring-charcoal\/10 { --tw-ring-color: rgba(255,255,255,.12) !important; }
+
+/* Card-like containers readability */
+.dark .shadow-lifted { box-shadow: 0 20px 45px -15px rgba(0,0,0,.6) !important; }
+
+body {
+  min-height: 100vh;
+}
+
+#root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}

@@ -1,0 +1,16 @@
+[
+  {
+    "id": "01K5H13XN0PNEJJ7SY0JK48718",
+    "userId": "01K5EHSSAC6KAX7Y4BD8Q38XME",
+    "tokenHash": "a7cd5a6fb039eb33447b3a4ec20562491a6e43eb7ad173855f5426e595546ae8",
+    "createdAt": "2025-09-19T13:02:48.480Z",
+    "expiresAt": "2025-09-26T13:02:48.480Z"
+  },
+  {
+    "id": "01K5PWZW57J7RA7AQ517F2J7C4",
+    "userId": "01K5EHSSAC6KAX7Y4BD8Q38XME",
+    "tokenHash": "0160e1723dd7f2583f536e1bdbc7c6b501c44d17b44ef2f953fdb027ba3b17df",
+    "createdAt": "2025-09-21T19:46:08.168Z",
+    "expiresAt": "2025-09-28T19:46:08.167Z"
+  }
+]

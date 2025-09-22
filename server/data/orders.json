@@ -1,0 +1,54 @@
+[
+  {
+    "id": "01K5GV0VZ8EFNGKZYBAVQCP8XH",
+    "userId": "01K5EHSSAC6KAX7Y4BD8Q38XME",
+    "items": [
+      {
+        "menuItemId": "mn-003",
+        "name": "Smoked Tilapia Soba",
+        "unitPrice": 990,
+        "qty": 1
+      }
+    ],
+    "subtotal": 990,
+    "deliveryFee": 380,
+    "total": 1370,
+    "address": {
+      "line1": "308 Negra Arroyo Lane",
+      "line2": "",
+      "city": "Nairobi",
+      "postalCode": "676767676767"
+    },
+    "status": "PAID",
+    "createdAt": "2025-09-19T11:16:17.000Z",
+    "paymentIntentId": "01K5GV0VYYYY0Y8SRCTKK8CQKM",
+    "deliveryOption": "ASAP",
+    "notes": "add more chips for the starving children"
+  },
+  {
+    "id": "01K5NXRFBE0YQN7DA58RAC0MYD",
+    "userId": "01K5EHSSAC6KAX7Y4BD8Q38XME",
+    "items": [
+      {
+        "menuItemId": "deal-001",
+        "name": "Family Feast Bundle",
+        "unitPrice": 3200,
+        "qty": 1
+      }
+    ],
+    "subtotal": 3200,
+    "deliveryFee": 380,
+    "total": 3580,
+    "address": {
+      "line1": "sbfb",
+      "line2": "",
+      "city": "Nairobi",
+      "postalCode": "342r0430"
+    },
+    "status": "PAID",
+    "createdAt": "2025-09-21T10:40:19.823Z",
+    "paymentIntentId": "01K5NXRFB29Z34ACR1451W5MMS",
+    "deliveryOption": "ASAP",
+    "notes": "add more chips for the starving children"
+  }
+]

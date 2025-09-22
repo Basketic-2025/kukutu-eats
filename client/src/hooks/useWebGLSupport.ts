@@ -1,0 +1,17 @@
+﻿import { useEffect, useState } from 'react'
+
+export const useWebGLSupport = () => {
+  const [supported, setSupported] = useState(false)
+
+  useEffect(() => {
+    try {
+      const canvas = document.createElement('canvas')
+      const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl')
+      setSupported(Boolean(gl))
+    } catch (error) {
+      setSupported(false)
+    }
+  }, [])
+
+  return supported
+}

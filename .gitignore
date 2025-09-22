@@ -1,0 +1,14 @@
+﻿node_modules/
+dist/
+build/
+.DS_Store
+.env
+.env.*
+*.log
+coverage/
+client/node_modules/
+server/node_modules/
+client/dist/
+server/dist/
+.vscode/
+*.tmp

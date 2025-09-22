@@ -1,0 +1,20 @@
+[
+  {
+    "id": "01K5GV0VYYYY0Y8SRCTKK8CQKM",
+    "amount": 1370,
+    "currency": "KES",
+    "status": "succeeded",
+    "clientSecret": "pi_DfXUakmVv0ri3Jt4AepcizdG",
+    "createdAt": "2025-09-19T11:16:16.990Z",
+    "updatedAt": "2025-09-19T11:16:17.451Z"
+  },
+  {
+    "id": "01K5NXRFB29Z34ACR1451W5MMS",
+    "amount": 3580,
+    "currency": "KES",
+    "status": "succeeded",
+    "clientSecret": "pi_A1sfxbAGQldgXMIoJa0yaSNi",
+    "createdAt": "2025-09-21T10:40:19.810Z",
+    "updatedAt": "2025-09-21T10:40:20.454Z"
+  }
+]
