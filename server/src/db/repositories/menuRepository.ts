@@ -10,35 +10,9 @@ import {
   type DietaryTag
 } from '@kukuku/types'
 
-import { clone } from '../../utils/clone'
+import { supabase } from '../supabase'
 import { AppError } from '../../utils/errors'
 import { ensureUniqueSlug, slugify } from '../../utils/slugify'
-import { createArrayStore } from '../jsonStore'
-
-const menuStore = createArrayStore<MenuItem>({ fileName: 'menu.json', schema: menuItemSchema })
-
-let cache: MenuItem[] | null = null
-let idIndex = new Map<string, MenuItem>()
-let slugIndex = new Map<string, MenuItem>()
-
-const buildIndexes = (items: MenuItem[]) => {
-  idIndex = new Map(items.map((item) => [item.id, item]))
-  slugIndex = new Map(items.map((item) => [item.slug, item]))
-}
-
-const hydrateCache = async (): Promise<MenuItem[]> => {
-  if (!cache) {
-    const items = await menuStore.get()
-    cache = items
-    buildIndexes(items)
-  }
-  return cache
-}
-
-const updateCache = (items: MenuItem[]) => {
-  cache = items
-  buildIndexes(items)
-}
 
 export type MenuFilters = {
   category?: MenuCategory
@@ -47,65 +21,176 @@ export type MenuFilters = {
 }
 
 export const listMenuItems = async (filters?: MenuFilters): Promise<MenuItem[]> => {
-  const items = await hydrateCache()
-  let results = items
+  let query = supabase
+    .from('menu_items')
+    .select('*')
+    .eq('is_available', true)
+    .order('name')
+
   if (filters?.category) {
-    results = results.filter((item) => item.category === filters.category)
+    query = query.eq('category', filters.category)
   }
+
   if (filters?.tag) {
-    results = results.filter((item) => item.tags.includes(filters.tag!))
+    query = query.contains('tags', [filters.tag])
   }
+
   if (filters?.search) {
-    const query = filters.search.trim().toLowerCase()
-    results = results.filter(
-      (item) =>
-        item.name.toLowerCase().includes(query) ||
-        item.description.toLowerCase().includes(query) ||
-        item.tags.some((tag) => tag.toLowerCase().includes(query))
-    )
+    const searchTerm = filters.search.trim().toLowerCase()
+    query = query.or(`name.ilike.%${searchTerm}%,description.ilike.%${searchTerm}%`)
   }
-  return clone(results)
+
+  const { data, error } = await query
+
+  if (error) {
+    throw new AppError({
+      message: 'Failed to fetch menu items',
+      status: 500,
+      code: 'DATABASE_ERROR'
+    })
+  }
+
+  return data.map(row => ({
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    description: row.description,
+    price: row.price,
+    originalPrice: row.original_price || undefined,
+    discount: row.discount || undefined,
+    currency: row.currency,
+    category: row.category as MenuCategory,
+    tags: row.tags as DietaryTag[],
+    imageUrl: row.image_url,
+    isAvailable: row.is_available
+  }))
 }
 
 export const findMenuItemById = async (id: string): Promise<MenuItem | null> => {
-  await hydrateCache()
-  return idIndex.get(id) ?? null
+  const { data, error } = await supabase
+    .from('menu_items')
+    .select('*')
+    .eq('id', id)
+    .single()
+
+  if (error) {
+    if (error.code === 'PGRST116') return null // No rows found
+    throw new AppError({
+      message: 'Failed to fetch menu item',
+      status: 500,
+      code: 'DATABASE_ERROR'
+    })
+  }
+
+  return {
+    id: data.id,
+    name: data.name,
+    slug: data.slug,
+    description: data.description,
+    price: data.price,
+    originalPrice: data.original_price || undefined,
+    discount: data.discount || undefined,
+    currency: data.currency,
+    category: data.category as MenuCategory,
+    tags: data.tags as DietaryTag[],
+    imageUrl: data.image_url,
+    isAvailable: data.is_available
+  }
 }
 
 export const findMenuItemBySlug = async (slug: string): Promise<MenuItem | null> => {
-  await hydrateCache()
-  return slugIndex.get(slug) ?? null
+  const { data, error } = await supabase
+    .from('menu_items')
+    .select('*')
+    .eq('slug', slug)
+    .single()
+
+  if (error) {
+    if (error.code === 'PGRST116') return null // No rows found
+    throw new AppError({
+      message: 'Failed to fetch menu item',
+      status: 500,
+      code: 'DATABASE_ERROR'
+    })
+  }
+
+  return {
+    id: data.id,
+    name: data.name,
+    slug: data.slug,
+    description: data.description,
+    price: data.price,
+    originalPrice: data.original_price || undefined,
+    discount: data.discount || undefined,
+    currency: data.currency,
+    category: data.category as MenuCategory,
+    tags: data.tags as DietaryTag[],
+    imageUrl: data.image_url,
+    isAvailable: data.is_available
+  }
 }
 
 export const createMenuItem = async (input: CreateMenuItemInput): Promise<MenuItem> => {
   const data = createMenuItemSchema.parse(input)
-  const items = await hydrateCache()
-  const existingSlugs = new Set(items.map((item) => item.slug))
-  const baseSlug = data.slug?.trim().toLowerCase() ?? slugify(data.name)
-  const slug = ensureUniqueSlug(baseSlug, existingSlugs)
 
-  const menuItem: MenuItem = {
+  // Generate unique slug
+  const baseSlug = data.slug?.trim().toLowerCase() ?? slugify(data.name)
+
+  // Check if slug exists and make it unique
+  let slug = baseSlug
+  let counter = 1
+  while (true) {
+    const existing = await findMenuItemBySlug(slug)
+    if (!existing) break
+    slug = `${baseSlug}-${counter}`
+    counter++
+  }
+
+  const menuItemData = {
     id: data.id ?? ulid(),
     name: data.name.trim(),
     slug,
     description: data.description.trim(),
     price: data.price,
+    original_price: data.originalPrice || null,
+    discount: data.discount || null,
     currency: 'KES',
     category: data.category,
     tags: data.tags ?? [],
-    imageUrl: data.imageUrl,
-    isAvailable: data.isAvailable ?? true
+    image_url: data.imageUrl,
+    is_available: data.isAvailable ?? true,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString()
   }
 
-  const stored = await menuStore.update((current) => {
-    if (current.some((item) => item.slug === slug)) {
-      throw new AppError({ message: 'Menu item slug already exists', status: 409, code: 'MENU_DUPLICATE' })
-    }
-    return [...current, menuItem]
-  })
+  const { data: inserted, error } = await supabase
+    .from('menu_items')
+    .insert([menuItemData])
+    .select()
+    .single()
 
-  updateCache(stored)
-  return menuItem
+  if (error) {
+    throw new AppError({
+      message: 'Failed to create menu item',
+      status: 500,
+      code: 'DATABASE_ERROR'
+    })
+  }
+
+  return {
+    id: inserted.id,
+    name: inserted.name,
+    slug: inserted.slug,
+    description: inserted.description,
+    price: inserted.price,
+    originalPrice: inserted.original_price || undefined,
+    discount: inserted.discount || undefined,
+    currency: inserted.currency,
+    category: inserted.category as MenuCategory,
+    tags: inserted.tags as DietaryTag[],
+    imageUrl: inserted.image_url,
+    isAvailable: inserted.is_available
+  }
 }
 
 export const updateMenuItem = async (
@@ -113,52 +198,152 @@ export const updateMenuItem = async (
   updates: Partial<Omit<MenuItem, 'id'>>
 ): Promise<MenuItem> => {
   updateMenuItemSchema.parse(updates)
-  let updatedItem: MenuItem | undefined
-  const items = await menuStore.update((current) => {
-    if (!current.some((item) => item.id === id)) {
+
+  const updateData: any = {
+    updated_at: new Date().toISOString()
+  }
+
+  if (updates.name) updateData.name = updates.name.trim()
+  if (updates.slug) updateData.slug = updates.slug.trim().toLowerCase()
+  if (updates.description) updateData.description = updates.description.trim()
+  if (updates.price !== undefined) updateData.price = updates.price
+  if (updates.originalPrice !== undefined) updateData.original_price = updates.originalPrice
+  if (updates.discount !== undefined) updateData.discount = updates.discount
+  if (updates.category) updateData.category = updates.category
+  if (updates.tags) updateData.tags = updates.tags
+  if (updates.imageUrl) updateData.image_url = updates.imageUrl
+  if (updates.isAvailable !== undefined) updateData.is_available = updates.isAvailable
+
+  // Handle slug uniqueness
+  if (updates.slug || updates.name) {
+    let slug = updates.slug
+    if (!slug && updates.name) {
+      slug = slugify(updates.name)
+    }
+
+    if (slug) {
+      // Check if slug exists for other items
+      const { data: existing } = await supabase
+        .from('menu_items')
+        .select('id')
+        .eq('slug', slug)
+        .neq('id', id)
+        .single()
+
+      if (existing) {
+        // Make slug unique
+        let counter = 1
+        let uniqueSlug = slug
+        while (true) {
+          const { data: conflict } = await supabase
+            .from('menu_items')
+            .select('id')
+            .eq('slug', uniqueSlug)
+            .neq('id', id)
+            .single()
+
+          if (!conflict) break
+          uniqueSlug = `${slug}-${counter}`
+          counter++
+        }
+        updateData.slug = uniqueSlug
+      } else {
+        updateData.slug = slug
+      }
+    }
+  }
+
+  const { data, error } = await supabase
+    .from('menu_items')
+    .update(updateData)
+    .eq('id', id)
+    .select()
+    .single()
+
+  if (error) {
+    if (error.code === 'PGRST116') {
       throw new AppError({ message: 'Menu item not found', status: 404, code: 'MENU_NOT_FOUND' })
     }
-    return current.map((item) => {
-      if (item.id !== id) {
-        return item
-      }
-      let slug = item.slug
-      if (updates.slug && updates.slug !== item.slug) {
-        const existingSlugs = new Set(current.filter((x) => x.id !== id).map((x) => x.slug))
-        slug = ensureUniqueSlug(updates.slug.trim().toLowerCase(), existingSlugs)
-      } else if (updates.name && !updates.slug) {
-        const existingSlugs = new Set(current.filter((x) => x.id !== id).map((x) => x.slug))
-        const computed = slugify(updates.name)
-        slug = ensureUniqueSlug(computed, existingSlugs)
-      }
-      updatedItem = {
-        ...item,
-        ...updates,
-        name: updates.name ? updates.name.trim() : item.name,
-        description: updates.description ? updates.description.trim() : item.description,
-        slug,
-        tags: updates.tags ?? item.tags
-      }
-      return updatedItem!
+    throw new AppError({
+      message: 'Failed to update menu item',
+      status: 500,
+      code: 'DATABASE_ERROR'
     })
-  })
-  updateCache(items)
-  return updatedItem!
+  }
+
+  return {
+    id: data.id,
+    name: data.name,
+    slug: data.slug,
+    description: data.description,
+    price: data.price,
+    originalPrice: data.original_price || undefined,
+    discount: data.discount || undefined,
+    currency: data.currency,
+    category: data.category as MenuCategory,
+    tags: data.tags as DietaryTag[],
+    imageUrl: data.image_url,
+    isAvailable: data.is_available
+  }
 }
 
 export const deleteMenuItem = async (id: string): Promise<void> => {
-  const items = await menuStore.update((current) => {
-    const exists = current.some((item) => item.id === id)
-    if (!exists) {
-      throw new AppError({ message: 'Menu item not found', status: 404, code: 'MENU_NOT_FOUND' })
-    }
-    return current.filter((item) => item.id !== id)
-  })
-  updateCache(items)
+  const { error } = await supabase
+    .from('menu_items')
+    .delete()
+    .eq('id', id)
+
+  if (error) {
+    throw new AppError({
+      message: 'Failed to delete menu item',
+      status: 500,
+      code: 'DATABASE_ERROR'
+    })
+  }
 }
 
 export const resetMenu = async (items: MenuItem[]): Promise<void> => {
-  const validated = items.map((item) => menuItemSchema.parse(item))
-  const stored = await menuStore.set(validated)
-  updateCache(stored)
+  // Clear existing menu items
+  const { error: deleteError } = await supabase
+    .from('menu_items')
+    .delete()
+    .neq('id', '00000000-0000-0000-0000-000000000000') // Delete all
+
+  if (deleteError) {
+    throw new AppError({
+      message: 'Failed to reset menu',
+      status: 500,
+      code: 'DATABASE_ERROR'
+    })
+  }
+
+  // Insert new menu items
+  const menuData = items.map(item => ({
+    id: item.id,
+    name: item.name,
+    slug: item.slug,
+    description: item.description,
+    price: item.price,
+    original_price: item.originalPrice || null,
+    discount: item.discount || null,
+    currency: item.currency,
+    category: item.category,
+    tags: item.tags,
+    image_url: item.imageUrl,
+    is_available: item.isAvailable,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString()
+  }))
+
+  const { error: insertError } = await supabase
+    .from('menu_items')
+    .insert(menuData)
+
+  if (insertError) {
+    throw new AppError({
+      message: 'Failed to reset menu',
+      status: 500,
+      code: 'DATABASE_ERROR'
+    })
+  }
 }

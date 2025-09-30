@@ -5,7 +5,7 @@ import express from 'express'
 import helmet from 'helmet'
 import morgan from 'morgan'
 
-import env from './config/env'
+import env, { isProduction } from './config/env'
 import routes from './routes'
 import { errorHandler, notFoundHandler } from './middleware/errorHandler'
 
@@ -13,9 +13,27 @@ const app = express()
 app.enable('trust proxy')
 
 app.use(helmet())
+
+const allowedOrigins = new Set(env.frontendOrigins)
+
 app.use(
   cors({
-    origin: env.frontendUrl,
+    origin: (origin, callback) => {
+      if (!origin) {
+        // Non-browser clients (curl, Postman) won't send origin
+        return callback(null, true)
+      }
+
+      if (allowedOrigins.has(origin)) {
+        return callback(null, true)
+      }
+
+      if (!isProduction && origin.startsWith('http://localhost:')) {
+        return callback(null, true)
+      }
+
+      return callback(new Error(`Origin ${origin} not allowed by CORS`))
+    },
     credentials: true
   })
 )

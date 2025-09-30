@@ -2,61 +2,168 @@
 
 import { orderSchema, type Order, type OrderStatus } from '@kukuku/types'
 
-import { clone } from '../../utils/clone'
+import { supabase } from '../supabase'
 import { AppError } from '../../utils/errors'
-import { createArrayStore } from '../jsonStore'
-
-const orderStore = createArrayStore<Order>({ fileName: 'orders.json', schema: orderSchema })
-
-let cache: Order[] | null = null
-let idIndex = new Map<string, Order>()
-let userIndex = new Map<string, Order[]>()
-let paymentIntentIndex = new Map<string, Order>()
-
-const buildIndexes = (orders: Order[]) => {
-  idIndex = new Map(orders.map((order) => [order.id, order]))
-  userIndex = new Map()
-  paymentIntentIndex = new Map()
-  for (const order of orders) {
-    const list = userIndex.get(order.userId) ?? []
-    list.push(order)
-    userIndex.set(order.userId, list)
-    paymentIntentIndex.set(order.paymentIntentId, order)
-  }
-}
-
-const hydrateCache = async (): Promise<Order[]> => {
-  if (!cache) {
-    const orders = await orderStore.get()
-    cache = orders
-    buildIndexes(orders)
-  }
-  return cache
-}
-
-const updateCache = (orders: Order[]) => {
-  cache = orders
-  buildIndexes(orders)
-}
 
 export const listOrders = async (): Promise<Order[]> => {
-  const orders = await hydrateCache()
-  return clone(orders)
+  const { data, error } = await supabase
+    .from('orders')
+    .select(`
+      *,
+      order_items (*)
+    `)
+    .order('created_at', { ascending: false })
+
+  if (error) {
+    throw new AppError({
+      message: 'Failed to fetch orders',
+      status: 500,
+      code: 'DATABASE_ERROR'
+    })
+  }
+
+  return data.map(row => ({
+    id: row.id,
+    userId: row.user_id,
+    items: row.order_items.map((item: any) => ({
+      menuItemId: item.menu_item_id,
+      name: item.name,
+      unitPrice: item.unit_price,
+      qty: item.qty
+    })),
+    subtotal: row.subtotal,
+    deliveryFee: row.delivery_fee,
+    total: row.total,
+    address: row.address,
+    status: row.status as OrderStatus,
+    createdAt: row.created_at,
+    paymentIntentId: row.payment_intent_id,
+    deliveryOption: row.delivery_option,
+    scheduledSlot: row.scheduled_slot || undefined,
+    notes: row.notes || undefined
+  }))
 }
 
 export const listOrdersByUser = async (userId: string): Promise<Order[]> => {
-  await hydrateCache()
-  return clone(userIndex.get(userId) ?? [])
+  const { data, error } = await supabase
+    .from('orders')
+    .select(`
+      *,
+      order_items (*)
+    `)
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+
+  if (error) {
+    throw new AppError({
+      message: 'Failed to fetch user orders',
+      status: 500,
+      code: 'DATABASE_ERROR'
+    })
+  }
+
+  return data.map(row => ({
+    id: row.id,
+    userId: row.user_id,
+    items: row.order_items.map((item: any) => ({
+      menuItemId: item.menu_item_id,
+      name: item.name,
+      unitPrice: item.unit_price,
+      qty: item.qty
+    })),
+    subtotal: row.subtotal,
+    deliveryFee: row.delivery_fee,
+    total: row.total,
+    address: row.address,
+    status: row.status as OrderStatus,
+    createdAt: row.created_at,
+    paymentIntentId: row.payment_intent_id,
+    deliveryOption: row.delivery_option,
+    scheduledSlot: row.scheduled_slot || undefined,
+    notes: row.notes || undefined
+  }))
 }
 
 export const findOrderById = async (id: string): Promise<Order | null> => {
-  await hydrateCache()
-  return idIndex.get(id) ?? null
+  const { data, error } = await supabase
+    .from('orders')
+    .select(`
+      *,
+      order_items (*)
+    `)
+    .eq('id', id)
+    .single()
+
+  if (error) {
+    if (error.code === 'PGRST116') return null // No rows found
+    throw new AppError({
+      message: 'Failed to fetch order',
+      status: 500,
+      code: 'DATABASE_ERROR'
+    })
+  }
+
+  return {
+    id: data.id,
+    userId: data.user_id,
+    items: data.order_items.map((item: any) => ({
+      menuItemId: item.menu_item_id,
+      name: item.name,
+      unitPrice: item.unit_price,
+      qty: item.qty
+    })),
+    subtotal: data.subtotal,
+    deliveryFee: data.delivery_fee,
+    total: data.total,
+    address: data.address,
+    status: data.status as OrderStatus,
+    createdAt: data.created_at,
+    paymentIntentId: data.payment_intent_id,
+    deliveryOption: data.delivery_option,
+    scheduledSlot: data.scheduled_slot || undefined,
+    notes: data.notes || undefined
+  }
 }
 
 export const findOrderByPaymentIntentId = async (paymentIntentId: string): Promise<Order | null> => {
-  await hydrateCache()
-  return paymentIntentIndex.get(paymentIntentId) ?? null
+  const { data, error } = await supabase
+    .from('orders')
+    .select(`
+      *,
+      order_items (*)
+    `)
+    .eq('payment_intent_id', paymentIntentId)
+    .single()
+
+  if (error) {
+    if (error.code === 'PGRST116') return null // No rows found
+    throw new AppError({
+      message: 'Failed to fetch order by payment intent',
+      status: 500,
+      code: 'DATABASE_ERROR'
+    })
+  }
+
+  return {
+    id: data.id,
+    userId: data.user_id,
+    items: data.order_items.map((item: any) => ({
+      menuItemId: item.menu_item_id,
+      name: item.name,
+      unitPrice: item.unit_price,
+      qty: item.qty
+    })),
+    subtotal: data.subtotal,
+    deliveryFee: data.delivery_fee,
+    total: data.total,
+    address: data.address,
+    status: data.status as OrderStatus,
+    createdAt: data.created_at,
+    paymentIntentId: data.payment_intent_id,
+    deliveryOption: data.delivery_option,
+    scheduledSlot: data.scheduled_slot || undefined,
+    notes: data.notes || undefined
+  }
 }
 
 export const createOrder = async (order: Omit<Order, 'id' | 'createdAt'>): Promise<Order> => {
@@ -67,32 +174,87 @@ export const createOrder = async (order: Omit<Order, 'id' | 'createdAt'>): Promi
   }
   orderSchema.parse(newOrder)
 
-  const orders = await orderStore.update((current) => [...current, newOrder])
-  updateCache(orders)
+  // Insert order
+  const orderData = {
+    id: newOrder.id,
+    user_id: newOrder.userId,
+    subtotal: newOrder.subtotal,
+    delivery_fee: newOrder.deliveryFee,
+    total: newOrder.total,
+    address: newOrder.address,
+    status: newOrder.status,
+    payment_intent_id: newOrder.paymentIntentId || null,
+    delivery_option: newOrder.deliveryOption,
+    scheduled_slot: newOrder.scheduledSlot || null,
+    notes: newOrder.notes || null,
+    created_at: newOrder.createdAt
+  }
+
+  const { error: orderError } = await supabase
+    .from('orders')
+    .insert([orderData])
+
+  if (orderError) {
+    throw new AppError({
+      message: 'Failed to create order',
+      status: 500,
+      code: 'DATABASE_ERROR'
+    })
+  }
+
+  // Insert order items
+  const orderItemsData = newOrder.items.map(item => ({
+    order_id: newOrder.id,
+    menu_item_id: item.menuItemId,
+    name: item.name,
+    unit_price: item.unitPrice,
+    qty: item.qty,
+    created_at: newOrder.createdAt
+  }))
+
+  const { error: itemsError } = await supabase
+    .from('order_items')
+    .insert(orderItemsData)
+
+  if (itemsError) {
+    throw new AppError({
+      message: 'Failed to create order items',
+      status: 500,
+      code: 'DATABASE_ERROR'
+    })
+  }
+
   return newOrder
 }
 
 export const updateOrder = async (id: string, updates: Partial<Order>): Promise<Order> => {
-  let updatedOrder: Order | undefined
-  const orders = await orderStore.update((current) => {
-    const exists = current.some((order) => order.id === id)
-    if (!exists) {
-      throw new AppError({ message: 'Order not found', status: 404, code: 'ORDER_NOT_FOUND' })
-    }
-    return current.map((order) => {
-      if (order.id !== id) {
-        return order
-      }
-      updatedOrder = {
-        ...order,
-        ...updates
-      }
-      orderSchema.parse(updatedOrder)
-      return updatedOrder!
+  const updateData: any = {}
+
+  if (updates.status) updateData.status = updates.status
+  if (updates.paymentIntentId !== undefined) updateData.payment_intent_id = updates.paymentIntentId
+  if (updates.deliveryOption) updateData.delivery_option = updates.deliveryOption
+  if (updates.scheduledSlot !== undefined) updateData.scheduled_slot = updates.scheduledSlot
+  if (updates.notes !== undefined) updateData.notes = updates.notes
+
+  const { error } = await supabase
+    .from('orders')
+    .update(updateData)
+    .eq('id', id)
+
+  if (error) {
+    throw new AppError({
+      message: 'Failed to update order',
+      status: 500,
+      code: 'DATABASE_ERROR'
     })
-  })
-  updateCache(orders)
-  return updatedOrder!
+  }
+
+  const updatedOrder = await findOrderById(id)
+  if (!updatedOrder) {
+    throw new AppError({ message: 'Order not found', status: 404, code: 'ORDER_NOT_FOUND' })
+  }
+
+  return updatedOrder
 }
 
 export const updateOrderStatus = async (id: string, status: OrderStatus): Promise<Order> => {
@@ -100,7 +262,82 @@ export const updateOrderStatus = async (id: string, status: OrderStatus): Promis
 }
 
 export const resetOrders = async (orders: Order[]): Promise<void> => {
-  const validated = orders.map((order) => orderSchema.parse(order))
-  const stored = await orderStore.set(validated)
-  updateCache(stored)
+  // Clear existing orders and order items
+  const { error: deleteItemsError } = await supabase
+    .from('order_items')
+    .delete()
+    .neq('id', 0) // Delete all
+
+  if (deleteItemsError) {
+    throw new AppError({
+      message: 'Failed to reset order items',
+      status: 500,
+      code: 'DATABASE_ERROR'
+    })
+  }
+
+  const { error: deleteOrdersError } = await supabase
+    .from('orders')
+    .delete()
+    .neq('id', '00000000-0000-0000-0000-000000000000') // Delete all
+
+  if (deleteOrdersError) {
+    throw new AppError({
+      message: 'Failed to reset orders',
+      status: 500,
+      code: 'DATABASE_ERROR'
+    })
+  }
+
+  // Insert new orders and order items
+  for (const order of orders) {
+    const orderData = {
+      id: order.id,
+      user_id: order.userId,
+      subtotal: order.subtotal,
+      delivery_fee: order.deliveryFee,
+      total: order.total,
+      address: order.address,
+      status: order.status,
+      payment_intent_id: order.paymentIntentId || null,
+      delivery_option: order.deliveryOption,
+      scheduled_slot: order.scheduledSlot || null,
+      notes: order.notes || null,
+      created_at: order.createdAt
+    }
+
+    const { error: orderError } = await supabase
+      .from('orders')
+      .insert([orderData])
+
+    if (orderError) {
+      throw new AppError({
+        message: 'Failed to reset order',
+        status: 500,
+        code: 'DATABASE_ERROR'
+      })
+    }
+
+    // Insert order items
+    const orderItemsData = order.items.map(item => ({
+      order_id: order.id,
+      menu_item_id: item.menuItemId,
+      name: item.name,
+      unit_price: item.unitPrice,
+      qty: item.qty,
+      created_at: order.createdAt
+    }))
+
+    const { error: itemsError } = await supabase
+      .from('order_items')
+      .insert(orderItemsData)
+
+    if (itemsError) {
+      throw new AppError({
+        message: 'Failed to reset order items',
+        status: 500,
+        code: 'DATABASE_ERROR'
+      })
+    }
+  }
 }

@@ -12,10 +12,15 @@
     "test:watch": "npm --workspace @kukuku/types run build && cross-env NODE_ENV=test DATA_DIR=./.tmp/test-data JWT_SECRET=test-secret JWT_REFRESH_SECRET=test-refresh-secret FRONTEND_URL=http://localhost:5173 COOKIE_SECURE=false jest --watch",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "format": "prettier --write src",
-    "seed": "tsx src/scripts/seed.ts"
+    "seed": "tsx src/scripts/seed.ts",
+    "migrate": "tsx scripts/migrate-to-supabase.ts",
+    "test-db": "tsx scripts/test-connection.ts",
+    "docker:build": "docker build -t kukuku-server .",
+    "docker:run": "docker run -p 4000:4000 kukuku-server"
   },
   "dependencies": {
     "@kukuku/types": "file:../packages/types",
+    "@supabase/supabase-js": "^2.58.0",
     "bcrypt": "^5.1.1",
     "compression": "^1.7.4",
     "cookie-parser": "^1.4.6",
@@ -27,6 +32,7 @@
     "jsonwebtoken": "^9.0.2",
     "morgan": "^1.10.0",
     "nanoid": "^5.0.7",
+    "pg": "^8.16.3",
     "ulid": "^2.3.0",
     "zod": "^3.23.8"
   },

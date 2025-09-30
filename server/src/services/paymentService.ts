@@ -11,6 +11,14 @@ const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const PAYMENT_SUCCESS_CARD = '4242424242424242'
 const PAYMENT_FAIL_CARD = '4000000000000002'
 
+// Demo card numbers that work for testing
+const DEMO_CARDS = [
+  '4242424242424242', // Success
+  '5555555555554444', // Success (Mastercard)
+  '378282246310005',  // Success (Amex)
+  '6011111111111117', // Success (Discover)
+]
+
 export const createMockPaymentIntent = async (amount: number, currency: 'KES') => {
   if (amount <= 0) {
     throw new AppError({ message: 'Amount must be positive', status: 400, code: 'INVALID_AMOUNT' })
@@ -37,12 +45,13 @@ export const confirmMockPayment = async (input: ConfirmPaymentInput & { threeDSA
     return { status: 'failed' as const, paymentIntent: updated, card: cardMeta }
   }
 
-  if (normalized === PAYMENT_SUCCESS_CARD) {
+  if (DEMO_CARDS.includes(normalized) || input.threeDSAuthenticated) {
     const updated = await updatePaymentIntentStatus(input.clientSecret, 'succeeded')
     await markOrderPaid(intent.id)
     return { status: 'succeeded' as const, paymentIntent: updated, card: cardMeta }
   }
 
+  // For demo purposes, most cards succeed after 3DS
   if (!input.threeDSAuthenticated) {
     const updated = await updatePaymentIntentStatus(input.clientSecret, 'requires_action')
     return { status: 'requires_action' as const, paymentIntent: updated, card: cardMeta }

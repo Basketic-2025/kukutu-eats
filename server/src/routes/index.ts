@@ -6,6 +6,7 @@ import menuRoutes from './menuRoutes'
 import orderRoutes from './orderRoutes'
 import paymentRoutes from './paymentRoutes'
 import siteRoutes from './siteRoutes'
+import chatbotRoutes from './chatbotRoutes'
 
 const router = Router()
 
@@ -15,5 +16,6 @@ router.use('/orders', orderRoutes)
 router.use('/payments', paymentRoutes)
 router.use('/admin', adminRoutes)
 router.use('/site', siteRoutes)
+router.use('/chatbot', chatbotRoutes)
 
 export default router

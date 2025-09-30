@@ -2,116 +2,216 @@
 
 import { userSchema, type User, type UserRole } from '@kukuku/types'
 
-import { createArrayStore } from '../jsonStore'
+import { supabase } from '../supabase'
 import { AppError } from '../../utils/errors'
-import { clone } from '../../utils/clone'
-
-const userStore = createArrayStore<User>({ fileName: 'users.json', schema: userSchema })
-
-let cache: User[] | null = null
-let emailIndex = new Map<string, User>()
-let idIndex = new Map<string, User>()
-
-const buildIndexes = (users: User[]) => {
-  emailIndex = new Map(users.map((user) => [user.email, user]))
-  idIndex = new Map(users.map((user) => [user.id, user]))
-}
-
-const hydrateCache = async (): Promise<User[]> => {
-  if (!cache) {
-    const users = await userStore.get()
-    buildIndexes(users)
-    cache = users
-  }
-  return cache
-}
-
-const updateCache = (users: User[]) => {
-  cache = users
-  buildIndexes(users)
-}
 
 export const listUsers = async (): Promise<User[]> => {
-  const users = await hydrateCache()
-  return clone(users)
+  const { data, error } = await supabase
+    .from('users')
+    .select('*')
+    .order('created_at', { ascending: false })
+
+  if (error) {
+    throw new AppError({
+      message: 'Failed to fetch users',
+      status: 500,
+      code: 'DATABASE_ERROR'
+    })
+  }
+
+  return data.map(row => ({
+    id: row.id,
+    email: row.email,
+    passwordHash: row.password_hash,
+    name: row.name,
+    role: row.role as UserRole,
+    createdAt: row.created_at
+  }))
 }
 
 export const findUserById = async (id: string): Promise<User | null> => {
-  await hydrateCache()
-  return idIndex.get(id) ?? null
+  const { data, error } = await supabase
+    .from('users')
+    .select('*')
+    .eq('id', id)
+    .single()
+
+  if (error) {
+    if (error.code === 'PGRST116') return null // No rows found
+    throw new AppError({
+      message: 'Failed to fetch user',
+      status: 500,
+      code: 'DATABASE_ERROR'
+    })
+  }
+
+  return {
+    id: data.id,
+    email: data.email,
+    passwordHash: data.password_hash,
+    name: data.name,
+    role: data.role as UserRole,
+    createdAt: data.created_at
+  }
 }
 
 export const findUserByEmail = async (email: string): Promise<User | null> => {
   const normalized = email.trim().toLowerCase()
-  await hydrateCache()
-  return emailIndex.get(normalized) ?? null
+  const { data, error } = await supabase
+    .from('users')
+    .select('*')
+    .eq('email', normalized)
+    .single()
+
+  if (error) {
+    if (error.code === 'PGRST116') return null // No rows found
+    throw new AppError({
+      message: 'Failed to fetch user',
+      status: 500,
+      code: 'DATABASE_ERROR'
+    })
+  }
+
+  return {
+    id: data.id,
+    email: data.email,
+    passwordHash: data.password_hash,
+    name: data.name,
+    role: data.role as UserRole,
+    createdAt: data.created_at
+  }
 }
 
 export const createUser = async (input: { email: string; passwordHash: string; name: string; role?: UserRole }): Promise<User> => {
   const email = input.email.trim().toLowerCase()
-  const newUser: User = {
-    id: ulid(),
-    email,
-    passwordHash: input.passwordHash,
-    name: input.name.trim(),
-    role: input.role ?? 'user',
-    createdAt: new Date().toISOString()
+
+  // Check if user already exists
+  const existing = await findUserByEmail(email)
+  if (existing) {
+    throw new AppError({
+      message: 'Email already registered',
+      status: 409,
+      code: 'EMAIL_EXISTS'
+    })
   }
 
-  const users = await userStore.update((current) => {
-    if (current.some((user) => user.email === email)) {
-      throw new AppError({
-        message: 'Email already registered',
-        status: 409,
-        code: 'EMAIL_EXISTS'
-      })
-    }
-    return [...current, newUser]
-  })
+  const userData = {
+    id: ulid(),
+    email,
+    password_hash: input.passwordHash,
+    name: input.name.trim(),
+    role: input.role ?? 'user',
+    created_at: new Date().toISOString()
+  }
 
-  updateCache(users)
-  return newUser
+  const { data, error } = await supabase
+    .from('users')
+    .insert([userData])
+    .select()
+    .single()
+
+  if (error) {
+    throw new AppError({
+      message: 'Failed to create user',
+      status: 500,
+      code: 'DATABASE_ERROR'
+    })
+  }
+
+  return {
+    id: data.id,
+    email: data.email,
+    passwordHash: data.password_hash,
+    name: data.name,
+    role: data.role as UserRole,
+    createdAt: data.created_at
+  }
 }
 
 export const updateUser = async (id: string, updates: Partial<Pick<User, 'name' | 'role' | 'passwordHash'>>): Promise<User> => {
-  let updatedUser: User | undefined
-  const users = await userStore.update((current) => {
-    const next = current.map((user) => {
-      if (user.id !== id) {
-        return user
-      }
-      updatedUser = {
-        ...user,
-        ...('name' in updates && updates.name ? { name: updates.name.trim() } : {}),
-        ...('role' in updates && updates.role ? { role: updates.role } : {}),
-        ...('passwordHash' in updates && updates.passwordHash
-          ? { passwordHash: updates.passwordHash }
-          : {})
-      }
-      return updatedUser
-    })
-    if (!updatedUser) {
+  const updateData: any = {}
+
+  if (updates.name) updateData.name = updates.name.trim()
+  if (updates.role) updateData.role = updates.role
+  if (updates.passwordHash) updateData.password_hash = updates.passwordHash
+
+  const { data, error } = await supabase
+    .from('users')
+    .update(updateData)
+    .eq('id', id)
+    .select()
+    .single()
+
+  if (error) {
+    if (error.code === 'PGRST116') {
       throw new AppError({ message: 'User not found', status: 404, code: 'USER_NOT_FOUND' })
     }
-    return next
-  })
-  updateCache(users)
-  return updatedUser!
+    throw new AppError({
+      message: 'Failed to update user',
+      status: 500,
+      code: 'DATABASE_ERROR'
+    })
+  }
+
+  return {
+    id: data.id,
+    email: data.email,
+    passwordHash: data.password_hash,
+    name: data.name,
+    role: data.role as UserRole,
+    createdAt: data.created_at
+  }
 }
 
 export const deleteUser = async (id: string): Promise<void> => {
-  const users = await userStore.update((current) => {
-    const exists = current.some((user) => user.id === id)
-    if (!exists) {
-      throw new AppError({ message: 'User not found', status: 404, code: 'USER_NOT_FOUND' })
-    }
-    return current.filter((user) => user.id !== id)
-  })
-  updateCache(users)
+  const { error } = await supabase
+    .from('users')
+    .delete()
+    .eq('id', id)
+
+  if (error) {
+    throw new AppError({
+      message: 'Failed to delete user',
+      status: 500,
+      code: 'DATABASE_ERROR'
+    })
+  }
 }
 
 export const resetUsers = async (users: User[]): Promise<void> => {
-  const validated = users.map((user) => userSchema.parse(user))
-  const stored = await userStore.set(validated)
-  updateCache(stored)
+  // Clear existing users
+  const { error: deleteError } = await supabase
+    .from('users')
+    .delete()
+    .neq('id', '00000000-0000-0000-0000-000000000000') // Delete all
+
+  if (deleteError) {
+    throw new AppError({
+      message: 'Failed to reset users',
+      status: 500,
+      code: 'DATABASE_ERROR'
+    })
+  }
+
+  // Insert new users
+  const userData = users.map(user => ({
+    id: user.id,
+    email: user.email,
+    password_hash: user.passwordHash,
+    name: user.name,
+    role: user.role,
+    created_at: user.createdAt
+  }))
+
+  const { error: insertError } = await supabase
+    .from('users')
+    .insert(userData)
+
+  if (insertError) {
+    throw new AppError({
+      message: 'Failed to reset users',
+      status: 500,
+      code: 'DATABASE_ERROR'
+    })
+  }
 }
