@@ -1,7 +1,5 @@
 import { z } from 'zod'
 
-export * from './reviews'
-
 export const userRoleSchema = z.enum(['user', 'admin'])
 export type UserRole = z.infer<typeof userRoleSchema>
 
@@ -201,3 +199,5 @@ export const orderStatusFlow: OrderStatus[] = [
 export const SUPPORT_PHONE = '+254 700 000 000'
 export const SUPPORT_EMAIL = 'support@kukukueats.com'
 export const BRAND_NAME = 'KUKUKU EATS'
+
+export * from './reviews'
