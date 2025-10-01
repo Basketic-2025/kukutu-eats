@@ -1,13 +1,10 @@
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 
 import { withLock } from '../utils/asyncLock'
 import env from '../config/env'
 
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = path.dirname(__filename)
 
 const resolvePath = (filePath: string) =>
   path.isAbsolute(filePath) ? filePath : path.resolve(__dirname, '..', '..', filePath)
