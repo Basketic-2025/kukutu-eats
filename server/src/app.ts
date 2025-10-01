@@ -16,19 +16,31 @@ app.use(helmet())
 
 const allowedOrigins = new Set(env.frontendOrigins)
 
+const isAllowedOrigin = (origin?: string): boolean => {
+  if (!origin) {
+    // Non-browser clients (curl, Postman) won't send origin
+    return true
+  }
+
+  if (allowedOrigins.has(origin)) {
+    return true
+  }
+
+  if (!isProduction && origin.startsWith('http://localhost:')) {
+    return true
+  }
+
+  if (origin.endsWith('.vercel.app')) {
+    return true
+  }
+
+  return false
+}
+
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin) {
-        // Non-browser clients (curl, Postman) won't send origin
-        return callback(null, true)
-      }
-
-      if (allowedOrigins.has(origin)) {
-        return callback(null, true)
-      }
-
-      if (!isProduction && origin.startsWith('http://localhost:')) {
+      if (isAllowedOrigin(origin)) {
         return callback(null, true)
       }
 
