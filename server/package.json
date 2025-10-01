@@ -16,7 +16,8 @@
     "migrate": "tsx scripts/migrate-to-supabase.ts",
     "test-db": "tsx scripts/test-connection.ts",
     "docker:build": "docker build -t kukuku-server .",
-    "docker:run": "docker run -p 4000:4000 kukuku-server"
+    "docker:run": "docker run -p 4000:4000 kukuku-server",
+    "prebuild": "npm --workspace @kukuku/types run build"
   },
   "dependencies": {
     "@kukuku/types": "file:../packages/types",
@@ -63,3 +64,4 @@
     "typescript": "^5.4.5"
   }
 }
+

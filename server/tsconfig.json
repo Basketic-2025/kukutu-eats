@@ -9,10 +9,21 @@
     "noEmit": true,
     "allowJs": false,
     "allowSyntheticDefaultImports": true,
-    "types": ["node", "jest"],
-    "lib": ["ES2020"],
-    "baseUrl": "."
+    "types": [
+      "node",
+      "jest"
+    ],
+    "lib": [
+      "ES2020"
+    ]
   },
-  "include": ["src", "tests", "environment.d.ts"],
-  "exclude": ["dist"]
+  "include": [
+    "src",
+    "tests",
+    "environment.d.ts"
+  ],
+  "exclude": [
+    "dist"
+  ]
 }
+

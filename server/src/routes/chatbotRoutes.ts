@@ -2,6 +2,12 @@ import { Router, Request, Response } from 'express'
 import { z } from 'zod'
 import { spawn } from 'child_process'
 
+interface ConversationMessage {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+
 const router = Router()
 
 const OFF_TOPIC_RESPONSE = 'I am not trained on this subject of matter'
@@ -97,7 +103,9 @@ async function callOllama(message: string, context?: any): Promise<string> {
       }
 
       // Ollama is available, proceed with the actual call
-      const conversationContext = context?.conversationHistory || []
+      const conversationContext: ConversationMessage[] = Array.isArray(context?.conversationHistory)
+        ? (context.conversationHistory as ConversationMessage[])
+        : []
 
       // Build the prompt with context
       let prompt = `You are KUKUKU Bot, a friendly and helpful AI assistant for KUKUKU EATS, a Kenyan food delivery service.
@@ -113,7 +121,7 @@ If the user asks about topics unrelated to KUKUKU EATS or its services, respond 
 
 ${context?.userPreferences?.length ? `User preferences: ${context.userPreferences.join(', ')}` : ''}
 
-${conversationContext.length > 0 ? `Recent conversation:\n${conversationContext.slice(-3).map(msg => `${msg.role}: ${msg.content}`).join('\n')}\n` : ''}
+${conversationContext.length > 0 ? `Recent conversation:\n${conversationContext.slice(-3).map((msg) => `${msg.role}: ${msg.content}`).join('\n')}\n` : ''}
 
 User: ${message}
 
@@ -221,8 +229,9 @@ router.post('/chat', async (req: Request, res: Response) => {
     try {
       // Try to use Ollama first
       response = await callOllama(message, context)
-    } catch (ollamaError) {
-      console.log('Ollama not available, using fallback:', ollamaError.message)
+    } catch (ollamaError: unknown) {
+      const errorMessage = ollamaError instanceof Error ? ollamaError.message : String(ollamaError)
+      console.log('Ollama not available, using fallback:', errorMessage)
       // Fall back to rule-based responses
       response = generateFallbackResponse(message, context)
     }
@@ -246,15 +255,4 @@ router.post('/chat', async (req: Request, res: Response) => {
 })
 
 export default router
-
-
-
-
-
-
-
-
-
-
-
 

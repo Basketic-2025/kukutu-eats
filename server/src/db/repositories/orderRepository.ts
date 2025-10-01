@@ -1,6 +1,6 @@
-﻿import { ulid } from 'ulid'
+import { ulid } from 'ulid'
 
-import { orderSchema, type Order, type OrderStatus } from '@kukuku/types'
+import { orderSchema, type Order, type OrderItem, type OrderStatus } from '@kukuku/types'
 
 import { supabase } from '../supabase'
 import { AppError } from '../../utils/errors'
@@ -203,7 +203,7 @@ export const createOrder = async (order: Omit<Order, 'id' | 'createdAt'>): Promi
   }
 
   // Insert order items
-  const orderItemsData = newOrder.items.map(item => ({
+  const orderItemsData = newOrder.items.map((item: OrderItem) => ({
     order_id: newOrder.id,
     menu_item_id: item.menuItemId,
     name: item.name,
@@ -319,7 +319,7 @@ export const resetOrders = async (orders: Order[]): Promise<void> => {
     }
 
     // Insert order items
-    const orderItemsData = order.items.map(item => ({
+    const orderItemsData = order.items.map((item: OrderItem) => ({
       order_id: order.id,
       menu_item_id: item.menuItemId,
       name: item.name,
@@ -341,3 +341,4 @@ export const resetOrders = async (orders: Order[]): Promise<void> => {
     }
   }
 }
+
