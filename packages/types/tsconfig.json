@@ -6,7 +6,8 @@
     "declarationMap": true,
     "sourceMap": true,
     "composite": true,
-    "rootDir": "src"
+    "rootDir": "src",
+    "module": "CommonJS"
   },
   "include": ["src"]
 }
