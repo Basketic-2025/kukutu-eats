@@ -1,8 +1,12 @@
-﻿{
+{
   "name": "kukuku-eats",
   "version": "1.0.0",
   "private": true,
-  "workspaces": ["client", "server", "packages/*"],
+  "workspaces": [
+    "client",
+    "server",
+    "packages/*"
+  ],
   "scripts": {
     "dev": "concurrently \"npm run dev --workspace=server\" \"npm run dev --workspace=client\"",
     "build": "npm run build --workspace=server && npm run build --workspace=client",
@@ -17,6 +21,7 @@
     "concurrently": "^8.2.2",
     "eslint": "^9.3.0",
     "eslint-config-prettier": "^9.1.0",
+    "husky": "^9.1.7",
     "prettier": "^3.2.5",
     "ts-jest": "^29.1.1",
     "typescript": "^5.4.5"
